@@ -123,7 +123,7 @@ canvas{width:100%;display:block;border-radius:20px;background:#22184a;touch-acti
 /* Public site (GitHub Pages): chat through the free AI relay on Cloudflare. Not used on claude.ai. */
 if (location.hostname === 'maddux3939-ui.github.io') {
   window.XINBAN_AI = async function (prompt) {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
     try {
       const r = await fetch('https://xinban-ai.maddux3939.workers.dev', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

@@ -106,6 +106,8 @@ background:linear-gradient(light-dark(#ffe9f3,#3b2a66) 0 72%,light-dark(#ffcfe2,
 .pers{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}.pers button{border-radius:999px;border:2px solid transparent}
 .pers button[aria-pressed=true]{border-color:var(--pink)}
 .lbl{font-weight:700;margin:14px 0 6px;display:block}
+.code{font:700 26px/1.2 ui-monospace,Consolas,monospace;letter-spacing:2px;text-align:center;background:#f4efff;border-radius:16px;padding:14px;margin:10px 0;user-select:all}
+.linkb{background:transparent;color:var(--mute);font-size:14px;width:100%;margin-top:6px;text-decoration:underline}
 .big{width:100%;background:var(--pink);color:#fff;font-weight:700;font-size:18px;margin-top:16px}
 .shop{display:grid;gap:8px}
 .shop button{display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:start;gap:2px 10px;padding:12px 16px}
@@ -122,6 +124,15 @@ canvas{width:100%;display:block;border-radius:20px;background:#22184a;touch-acti
 <script>
 /* Public site (GitHub Pages): chat through the free AI relay on Cloudflare. Not used on claude.ai. */
 if (location.hostname === 'maddux3939-ui.github.io') {
+  window.XINBAN_SYNC = 'https://xinban-ai.maddux3939.workers.dev';
+  // installable web app: icon on the home screen, playable offline
+  for (const [rel, href] of [['manifest', 'manifest.webmanifest'], ['apple-touch-icon', 'icons/apple-180.png'], ['icon', 'icons/icon-192.png']]) {
+    const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.appendChild(l);
+  }
+  for (const [n, c] of [['theme-color', '#b46cff'], ['apple-mobile-web-app-capable', 'yes'], ['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-title', '心伴小日子']]) {
+    const m = document.createElement('meta'); m.name = n; m.content = c; document.head.appendChild(m);
+  }
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   window.XINBAN_AI = async function (prompt) {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
     try {
@@ -190,6 +201,7 @@ if (location.hostname === 'maddux3939-ui.github.io') {
       <p class="note" id="aiNote">正在連線聊天大腦…</p>
     </section>
     <button id="photoB" class="hide" style="background:var(--card);font-weight:700">更換照片</button>
+    <button id="syncB" class="hide" style="background:var(--card);font-weight:700">☁️ 雲端備份／引繼碼</button>
     <button id="resetB"style="background:transparent;color:var(--mute);font-size:14px">重新選擇夥伴</button>
   </div>
 </main>
@@ -225,6 +237,31 @@ if (location.hostname === 'maddux3939-ui.github.io') {
     </div>
     <button class="big" id="startB">開始一起生活</button>
     <button id="setX" class="hide" style="width:100%;margin-top:8px">取消</button>
+    <button id="setSync" class="linkb hide">已經有引繼碼？讀取舊存檔</button>
+  </div>
+</div>
+
+<!-- cloud save codes (public site only) -->
+<div class="overlay hide" id="syncD">
+  <div class="dlg">
+    <h2>雲端備份</h2>
+    <div id="syncHave">
+      <p style="margin:0">你的引繼碼（換手機或電腦時輸入它，就能接著玩）：</p>
+      <div class="code" id="syncCode"></div>
+      <p class="note" id="syncWhen"></p>
+      <div class="row"><button id="syncCopy">複製引繼碼</button><button id="syncNow">立即備份</button></div>
+      <p class="note">請把引繼碼抄下來或截圖保存。弄丟就找不回來；被別人知道，對方也能讀取你的存檔。</p>
+    </div>
+    <div id="syncNone">
+      <p style="margin:0">備份後會拿到一組引繼碼。之後每次有變化都會自動備份，換裝置時輸入引繼碼就能接著玩，不用註冊。</p>
+      <button class="big" id="syncMake">建立引繼碼並備份</button>
+    </div>
+    <hr style="border:0;border-top:1px solid #eee;margin:18px 0">
+    <label class="lbl" for="syncIn">讀取其他裝置的存檔</label>
+    <input id="syncIn" maxlength="20" placeholder="例如：XB-ABCDE-23456" autocomplete="off" style="text-transform:uppercase">
+    <button id="syncLoad" style="width:100%;margin-top:8px">讀取這個引繼碼</button>
+    <p class="note" id="syncLoadNote">讀取後，這台裝置目前的進度會被取代。</p>
+    <div class="row"><button id="syncX">關閉</button></div>
   </div>
 </div>
 
@@ -468,6 +505,7 @@ const stageNames=()=>isRP()?LIFE:STAGES;
 let P={};const PKEY='xinban-photos-v1',PK=[['main','主照片'],['happy','開心'],['sad','難過'],['angry','生氣'],['sleepy','想睡']];
 function loadPhotos(){try{return JSON.parse(localStorage.getItem(PKEY)||'{}');}catch(e){return{};}}
 function savePhotos(){
+  syncDirty();
   try{localStorage.setItem(PKEY,JSON.stringify(P));}catch(e){if(db&&uid)toast('瀏覽器空間不足，照片只會存在雲端');}
   if(db&&uid)for(const[k]of PK)db.doc(`data/users/${uid}/ph-${k}`).set({d:P[k]||'',at:Date.now()}).catch(()=>{});
 }
@@ -509,7 +547,9 @@ function gain(e){
 let db=null,uid=null,saveT=0;
 function save(){
   if(S)S.at=Date.now();
+  if(window.__restoring)return;
   try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+  syncDirty();
   if(db&&uid&&S){clearTimeout(saveT);saveT=setTimeout(()=>{db.doc(`data/users/${uid}/save`).set({json:JSON.stringify(S),at:Date.now()}).catch(()=>{});},1500);}
 }
 function loadLocal(){try{const j=localStorage.getItem(KEY);return j?JSON.parse(j):null;}catch(e){return null;}}
@@ -808,6 +848,60 @@ $('startB').onclick=()=>{
   closeSetup();$('app').classList.remove('hide');$('nameIn').value='';
   say(greet());drawLog();render();save();
 };
+
+/* ---------- cloud save codes (public site only; claude.ai uses its own cloud save) ---------- */
+const SYNC=window.XINBAN_SYNC||'',SCODE='xinban-sync-code',SAT='xinban-sync-at';
+let syncT=0,syncBusy=false,syncPending=false;
+const myCode=()=>localStorage.getItem(SCODE)||'';
+async function syncCall(path,body){
+  const r=await fetch(SYNC+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'http_'+r.status);return d;
+}
+function syncDirty(){
+  if(!SYNC||!myCode()||window.__restoring)return;
+  syncPending=true;clearTimeout(syncT);syncT=setTimeout(()=>syncUpload(false),45000);
+}
+async function syncUpload(manual){
+  if(!SYNC||!S||syncBusy)return false;
+  syncBusy=true;clearTimeout(syncT);
+  try{
+    const d=await syncCall('/save',{code:myCode()||undefined,data:JSON.stringify({v:1,save:S,photos:P})});
+    localStorage.setItem(SCODE,d.code);localStorage.setItem(SAT,String(d.at));syncPending=false;
+    if(manual)toast('已備份到雲端');syncView();return true;
+  }catch(e){
+    if(manual)toast(e.message==='bad_data'?'存檔太大（照片太多），無法備份':e.message==='rate_limited'?'備份太頻繁了，等一下再試':'備份失敗，請確認網路後再試');
+    return false;
+  }finally{syncBusy=false;}
+}
+function syncView(){
+  const c=myCode();$('syncHave').classList.toggle('hide',!c);$('syncNone').classList.toggle('hide',!!c||!S);
+  $('syncCode').textContent=c;
+  const at=+localStorage.getItem(SAT)||0;
+  $('syncWhen').textContent=at?`上次備份：${new Date(at).toLocaleString('zh-TW',{hour12:false})}${syncPending?'（有新進度，稍後自動備份）':''}`:'';
+  $('syncLoadNote').textContent=S?'讀取後，這台裝置目前的進度會被取代。':'輸入之前拿到的引繼碼，就能接著玩。';
+}
+function openSync(){syncView();$('syncIn').value='';$('syncD').classList.remove('hide');}
+if(SYNC){
+  $('syncB').classList.remove('hide');$('setSync').classList.remove('hide');
+  $('syncB').onclick=openSync;$('setSync').onclick=openSync;
+  $('syncX').onclick=()=>$('syncD').classList.add('hide');
+  $('syncMake').onclick=$('syncNow').onclick=()=>syncUpload(true);
+  $('syncCopy').onclick=async()=>{try{await navigator.clipboard.writeText(myCode());toast('已複製引繼碼');}catch(e){toast('無法自動複製，請長按引繼碼手動複製');}};
+  $('syncLoad').onclick=async()=>{
+    const code=$('syncIn').value.trim().toUpperCase().replace(/\s/g,'');
+    if(!/^XB-[2-9A-HJKMNP-Z]{5}-[2-9A-HJKMNP-Z]{5}$/.test(code))return toast('引繼碼格式不對，應該像 XB-ABCDE-23456');
+    if(S&&code!==myCode()&&!confirm('讀取後，這台裝置目前的夥伴和進度會被取代。確定要讀取嗎？'))return;
+    try{
+      const d=await syncCall('/load',{code});const o=JSON.parse(d.data);
+      if(!o||!o.save)throw new Error('bad');
+      window.__restoring=true;clearTimeout(syncT);
+      localStorage.setItem(KEY,JSON.stringify(o.save));localStorage.setItem(PKEY,JSON.stringify(o.photos||{}));
+      localStorage.setItem(SCODE,code);localStorage.setItem(SAT,String(d.at||Date.now()));
+      toast('讀取成功！');setTimeout(()=>location.reload(),600);
+    }catch(e){window.__restoring=false;toast(e.message==='not_found'?'找不到這個引繼碼，請再確認一次':e.message==='rate_limited'?'嘗試太頻繁了，等一下再試':'讀取失敗，請確認網路後再試');}
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&syncPending)syncUpload(false);});
+}
 
 /* ---------- boot ---------- */
 S=loadLocal();P=loadPhotos();

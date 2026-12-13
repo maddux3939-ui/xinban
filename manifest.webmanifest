@@ -1,0 +1,17 @@
+{
+  "name": "心伴小日子",
+  "short_name": "心伴小日子",
+  "description": "陪一位夥伴從小長大的養成小遊戲：餵食、玩耍、聊天、闖關。",
+  "lang": "zh-Hant-TW",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffe4ee",
+  "theme_color": "#b46cff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

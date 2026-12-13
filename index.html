@@ -119,6 +119,23 @@ canvas{width:100%;display:block;border-radius:20px;background:#22184a;touch-acti
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 20px;border-radius:999px;font-weight:700;z-index:20;max-width:90vw;text-align:center}
 .row{display:flex;gap:8px;margin-top:10px}.row button{flex:1}
 </style>
+<script>
+/* Public site (GitHub Pages): chat through the free AI relay on Cloudflare. Not used on claude.ai. */
+if (location.hostname === 'maddux3939-ui.github.io') {
+  window.XINBAN_AI = async function (prompt) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch('https://xinban-ai.maddux3939.workers.dev', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt }), signal: ctl.signal
+      });
+      if (!r.ok) return '';
+      const d = await r.json();
+      return d.text || '';
+    } catch (e) { return ''; } finally { clearTimeout(t); }
+  };
+}
+</script>
 </head>
 <body>
 <header>
@@ -807,7 +824,7 @@ setInterval(()=>{if(S&&booted){decay();render();save();}},20000);
     sample=await claude.use('sample');
     $('aiNote').textContent=sample?'聊天由 Claude 驅動，第一次聊天時會詢問授權。':'目前使用簡單回覆模式。';
   }catch(e){$('aiNote').textContent='目前使用簡單回覆模式。';}
-  if(siteAI())$('aiNote').textContent='聊天由網站的 AI 服務驅動。';
+  if(siteAI())$('aiNote').textContent='聊天由免費 AI 驅動，每天名額有限；額度用完時會改用簡單回覆。';
 })();
 (async()=>{
   try{
